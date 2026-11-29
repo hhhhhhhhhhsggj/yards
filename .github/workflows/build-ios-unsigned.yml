@@ -25,6 +25,11 @@ on:
         description: "打禁用 iCloud 补丁（自签必须为 true）"
         default: "true"
         required: false
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-ios-unsigned.yml"
+      - "patch_openminis_icloud.py"
 
 env:
   UPSTREAM: "https://github.com/OpenMinis/OpenMinis.git"
@@ -32,7 +37,7 @@ env:
 
 jobs:
   build:
-    runs-on: ${{ inputs.runner }}
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 240
 
     steps:
@@ -70,7 +75,7 @@ jobs:
             deps-
 
       - name: 打「禁用 iCloud」补丁
-        if: ${{ inputs.disable_icloud == 'true' }}
+        if: ${{ inputs.disable_icloud != 'false' }}
         run: |
           python3 kit/patch_openminis_icloud.py "$WORKDIR"
           plutil -lint "$WORKDIR/src/ios/Minis.entitlements"
