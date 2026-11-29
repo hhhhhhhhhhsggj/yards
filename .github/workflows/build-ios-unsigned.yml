@@ -62,6 +62,17 @@ jobs:
           sudo xcodebuild -downloadComponent MetalToolchain || true
           xcrun -sdk iphoneos metal --version || true
 
+      - name: 准备 aarch64 ELF 链接器 lld（iSH VDSO 需要）
+        run: |
+          brew install lld || true
+          if [ -x /opt/homebrew/opt/lld/bin/ld.lld ]; then
+            ln -sf /opt/homebrew/opt/lld/bin/ld.lld /opt/homebrew/bin/ld.lld
+          elif [ -x /opt/homebrew/opt/llvm/bin/ld.lld ]; then
+            ln -sf /opt/homebrew/opt/llvm/bin/ld.lld /opt/homebrew/bin/ld.lld
+          fi
+          test -x /opt/homebrew/bin/ld.lld
+          /opt/homebrew/bin/ld.lld --version | head -2
+
       - name: 缓存原生依赖
         uses: actions/cache@v4
         with:
