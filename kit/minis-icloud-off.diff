@@ -1,0 +1,97 @@
+--- a/src/ios/Agent/Sync/CloudSyncEngine.swift	2026-11-29 12:08:59.590226710 +0800
++++ b/src/ios/Agent/Sync/CloudSyncEngine.swift	2026-11-29 12:08:54.091254540 +0800
+@@ -233,6 +233,10 @@
+     static let shared = CloudSyncEngine()
+ 
+     private lazy var container = CKContainer(identifier: "iCloud.com.openminis.app")
++
++    /// [selfsign] 自签包严禁触碰 CloudKit 容器（无 entitlement 会 trap）。
++    static let selfSignNoICloud = true
++
+     private let devicesZoneName = "devices"
+ 
+     private var syncEngine: CKSyncEngine?
+@@ -540,6 +544,11 @@
+     }
+ 
+     func start() async {
++        // [selfsign] 自签构建：设置页误开开关也不会真的启动引擎。
++        guard !Self.selfSignNoICloud else {
++            syncStatus = .disabled
++            return
++        }
+         guard isEnabled else {
+             syncStatus = .disabled
+             return
+--- a/src/ios/Agent/Sync/V2/SyncV2Bootstrap.swift	2026-11-29 12:08:59.591226704 +0800
++++ b/src/ios/Agent/Sync/V2/SyncV2Bootstrap.swift	2026-11-29 12:08:54.092254535 +0800
+@@ -13,6 +13,9 @@
+ /// (at app start; an in-place hot-swap mid-session is not supported).
+ enum SyncV2Bootstrap {
+ 
++    /// [selfsign] 自签包无 iCloud 容器权限，v2 永不启用。
++    static let selfSignNoICloud = true
++
+     /// [T-ios-icloud-ckrecordid-nilname-crash] Per-step guard for the
+     /// deferred startup chain. Catches Swift errors thrown from `body` and
+     /// logs them under a step label so one failing step doesn't take the
+@@ -42,6 +45,9 @@
+     /// Override via the `cloudSync.v2.enabled` UserDefaults key directly
+     /// during development.
+     static var isEnabled: Bool {
++        // [selfsign] 恒为关闭：启用后 bootstrap 会 new ICloudSharedZoneTransport()，
++        // 它的 init 直接构造 CKContainer，正是闪退点。
++        if Self.selfSignNoICloud { return false }
+         let key = "cloudSync.v2.enabled"
+         if UserDefaults.standard.object(forKey: key) == nil {
+             // Inherit from v1 if the user ever interacted with that
+--- a/src/ios/MinisApp.swift	2026-11-29 12:08:59.589226715 +0800
++++ b/src/ios/MinisApp.swift	2026-11-29 12:08:54.089254550 +0800
+@@ -209,12 +209,18 @@
+         }
+     }
+ 
++    /// [selfsign] 自签包没有 iCloud 容器权限，启动期不拉起同步引擎。
++    static let selfSignNoICloud = true
++
+     /// [T-ios-reboot-keychain-identity-rotation] The sync bootstrap, factored out
+     /// so the launch path and the protected-data-available retry call exactly the
+     /// same thing. Both engines self-guard against double-start.
+     @available(iOS 17.0, *)
+     @MainActor
+     private static func startSyncEngines() async {
++        // [selfsign] 自签构建：整条 iCloud 同步链在启动入口短路。
++        // 本地会话、导出/导入、WebDAV 均不受影响。
++        if Self.selfSignNoICloud { return }
+         await SyncV2Bootstrap.startIfEnabled()
+         if !SyncV2Bootstrap.shouldPauseV1() {
+             await CloudSyncEngine.shared.start()
+--- a/src/ios/Minis.entitlements	2026-11-29 12:08:59.588226720 +0800
++++ b/src/ios/Minis.entitlements	2026-11-29 12:08:54.088254555 +0800
+@@ -12,24 +12,12 @@
+ 	</array>
+ 	<key>com.apple.developer.homekit</key>
+ 	<true/>
+-	<key>com.apple.developer.icloud-container-identifiers</key>
+-	<array>
+-		<string>iCloud.com.openminis.app</string>
+-	</array>
+-	<key>com.apple.developer.icloud-services</key>
+-	<array>
+-		<string>CloudKit</string>
+-	</array>
+-	<key>com.apple.developer.nfc.readersession.formats</key>
++<key>com.apple.developer.nfc.readersession.formats</key>
+ 	<array>
+ 		<string>TAG</string>
+ 		<string>PACE</string>
+ 	</array>
+-	<key>com.apple.developer.ubiquity-container-identifiers</key>
+-	<array>
+-		<string>iCloud.com.openminis.app</string>
+-	</array>
+-	<key>com.apple.developer.weatherkit</key>
++<key>com.apple.developer.weatherkit</key>
+ 	<true/>
+ 	<key>com.apple.security.application-groups</key>
+ 	<array>
