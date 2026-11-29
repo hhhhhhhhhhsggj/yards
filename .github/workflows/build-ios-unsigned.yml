@@ -46,18 +46,24 @@ jobs:
         with:
           path: kit
 
+      - name: 安装 Go 1.25（rclone 依赖的 go-json-experiment 不兼容 Go 1.27）
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.25.5"
+          cache: false
+
       - name: 环境自检
         run: |
           xcodebuild -version
           echo "iOS SDK: $(xcrun --sdk iphoneos --show-sdk-version)"
-          go version || true
+          go version
 
       - name: 克隆上游源码（含 submodule）
         run: git clone --recurse-submodules --depth 1 "$UPSTREAM" "$WORKDIR"
 
       - name: 安装工具链
         run: |
-          brew install ninja llvm libarchive pkg-config go || true
+          brew install ninja llvm libarchive pkg-config || true
           pip3 install --break-system-packages meson || pip3 install meson
           sudo xcodebuild -downloadComponent MetalToolchain || true
           xcrun -sdk iphoneos metal --version || true
